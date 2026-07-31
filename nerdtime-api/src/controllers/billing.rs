@@ -20,6 +20,17 @@ async fn require_billing(ctx: &AppContext) -> Result<BillingSettings> {
     if !settings.enabled {
         return bad_request("billing is not enabled on this server");
     }
+    // Fail loudly (500) rather than leaking cryptic Stripe auth errors to
+    // clients when the server is misconfigured.
+    if settings.stripe_secret_key.is_empty()
+        || settings.stripe_webhook_secret.is_empty()
+        || settings.price_id.is_empty()
+    {
+        tracing::error!(
+            "billing is enabled but Stripe credentials are missing (STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET / STRIPE_PRICE_ID)"
+        );
+        return Err(Error::InternalServerError);
+    }
     Ok(settings)
 }
 
@@ -75,9 +86,10 @@ pub async fn create_checkout(auth: auth::JWT, State(ctx): State<AppContext>) -> 
         );
     }
 
-    let session = CheckoutSession::create(client, params)
-        .await
-        .map_err(|e| Error::string(&format!("stripe request failed: {}", e)))?;
+    let session = CheckoutSession::create(client, params).await.map_err(|e| {
+        tracing::warn!(error = %e, "stripe checkout request failed");
+        Error::string("stripe request failed, please try again later")
+    })?;
 
     format::json(serde_json::json!({"url": session.url}))
 }
@@ -102,7 +114,11 @@ pub async fn webhook(
     };
 
     let event = Webhook::construct_event(&body, sig_header, &settings.stripe_webhook_secret)
-        .map_err(|e| Error::string(&format!("webhook verification failed: {}", e)))?;
+        .map_err(|e| {
+            // Never echo the verification error: it can leak the webhook secret.
+            tracing::warn!(error = %e, "stripe webhook signature verification failed");
+            Error::string("webhook signature verification failed")
+        })?;
 
     match event.type_ {
         EventType::CheckoutSessionCompleted => {
@@ -153,9 +169,8 @@ pub async fn webhook(
             let customer_id = extract_customer_id_from_expandable(&sub.customer);
             let sub_id = sub.id.to_string();
             let status = sub.status.to_string();
-            let period_end = Some(
-                chrono::DateTime::from_timestamp(sub.current_period_end, 0).unwrap_or_default(),
-            );
+            // A missing period end simply means "no known expiry" (Q5).
+            let period_end = chrono::DateTime::from_timestamp(sub.current_period_end, 0);
 
             if !customer_id.is_empty() {
                 if let Ok(existing) =
@@ -221,7 +236,10 @@ pub async fn portal(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Re
 
     let session = BillingPortalSession::create(client, params)
         .await
-        .map_err(|e| Error::string(&format!("stripe request failed: {}", e)))?;
+        .map_err(|e| {
+            tracing::warn!(error = %e, "stripe portal request failed");
+            Error::string("stripe request failed, please try again later")
+        })?;
 
     format::json(serde_json::json!({"url": session.url}))
 }

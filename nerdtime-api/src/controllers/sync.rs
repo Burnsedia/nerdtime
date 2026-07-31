@@ -8,6 +8,31 @@ use crate::models::{
     subscriptions::{self, BillingSettings},
 };
 
+/// Maximum lengths for user-supplied sync fields (rejects oversized payloads
+/// before they reach the database).
+const MAX_PROJECT_LEN: usize = 200;
+const MAX_BRANCH_LEN: usize = 200;
+const MAX_COMMIT_LEN: usize = 64;
+const MAX_DESC_LEN: usize = 5000;
+/// Upper bound for `?limit=` on list endpoints.
+const MAX_LIMIT: u64 = 1000;
+
+fn payload_too_large(session: &SyncPayload) -> bool {
+    session.project_name.len() > MAX_PROJECT_LEN
+        || session
+            .branch_name
+            .as_deref()
+            .is_some_and(|v| v.len() > MAX_BRANCH_LEN)
+        || session
+            .commit_hash
+            .as_deref()
+            .is_some_and(|v| v.len() > MAX_COMMIT_LEN)
+        || session
+            .description
+            .as_deref()
+            .is_some_and(|v| v.len() > MAX_DESC_LEN)
+}
+
 async fn require_subscription(ctx: &AppContext, user_id: Uuid) -> Result<()> {
     let settings = BillingSettings::from_settings(&ctx.config.settings);
     if !settings.enabled {
@@ -15,11 +40,12 @@ async fn require_subscription(ctx: &AppContext, user_id: Uuid) -> Result<()> {
     }
 
     let sub = subscriptions::Model::find_or_create(&ctx.db, user_id).await?;
-    if sub.tier != "free" && sub.is_active() {
+    // Free tier is always allowed; paid tiers must have an active status.
+    if sub.is_active() {
         Ok(())
     } else {
         Err(Error::Unauthorized(
-            "active subscription required for sync".to_string(),
+            "an active subscription is required to sync".to_string(),
         ))
     }
 }
@@ -37,6 +63,9 @@ pub async fn sync_sessions(
     require_subscription(&ctx, user_id).await?;
 
     for session in &payload {
+        if payload_too_large(session) {
+            return bad_request("session fields exceed the maximum allowed length");
+        }
         sessions::Model::upsert_sync(&ctx.db, user_id, session).await?;
     }
 
@@ -59,7 +88,7 @@ pub async fn list_sessions(
         &ctx.db,
         user_id,
         params.project.as_deref(),
-        params.limit.unwrap_or(50),
+        params.limit.unwrap_or(50).min(MAX_LIMIT),
     )
     .await?;
 

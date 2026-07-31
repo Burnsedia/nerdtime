@@ -16,7 +16,10 @@ pub static EMAIL_DOMAIN_RE: OnceLock<Regex> = OnceLock::new();
 
 fn get_allow_email_domain_re() -> &'static Regex {
     EMAIL_DOMAIN_RE.get_or_init(|| {
-        Regex::new(r"@example\.com$|@gmail\.com$").expect("Failed to compile regex")
+        // The literal is validated by the regex test-suite; fall back to a
+        // never-matching regex rather than panicking in a request path.
+        Regex::new(r"@example\.com$|@gmail\.com$")
+            .unwrap_or_else(|_| Regex::new(r"a^").expect("never-match regex is valid"))
     })
 }
 
@@ -141,13 +144,24 @@ async fn login(State(ctx): State<AppContext>, Json(params): Json<LoginParams>) -
             email = params.email,
             "login attempt with non-existent email"
         );
-        return unauthorized("Invalid credentials!");
+        // L1: identical message for both failure modes — do not reveal whether
+        // an email is registered.
+        return unauthorized("Invalid email or password.");
     };
 
     let valid = user.verify_password(&params.password);
 
     if !valid {
-        return unauthorized("unauthorized!");
+        return unauthorized("Invalid email or password.");
+    }
+
+    // M7: require email verification before issuing a session token.
+    if user.email_verified_at.is_none() {
+        tracing::debug!(
+            pid = user.pid.to_string(),
+            "login blocked: email not verified"
+        );
+        return unauthorized("Please verify your email before logging in.");
     }
 
     let jwt_secret = ctx.config.get_jwt_config()?;
@@ -170,15 +184,18 @@ async fn current(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Respo
 /// # Flow
 /// 1. **Request a Magic Link**:
 ///    A registered user sends a POST request to `/magic-link` with their email.
-///    If the email exists, a short-lived, one-time-use token is generated and sent to the user's email.
-///    For security and to avoid exposing whether an email exists, the response always returns 200, even if the email is invalid.
+///    If the email exists, a short-lived, one-time-use token is generated and
+///    sent to the user's email.
+///    For security, and to avoid exposing whether an email exists, the response
+///    always returns 200, even if the email is invalid.
 ///
 /// 2. **Click the Magic Link**:
 ///    The user clicks the link (/magic-link/{token}), which validates the token and its expiration.
 ///    If valid, the server generates a JWT and responds with a [`LoginResponse`].
 ///    If invalid or expired, an unauthorized response is returned.
 ///
-/// This flow enhances security by avoiding traditional passwords and providing a seamless login experience.
+/// This flow enhances security by avoiding traditional passwords while still
+/// providing a seamless login experience.
 async fn magic_link(
     State(ctx): State<AppContext>,
     Json(params): Json<MagicLinkParams>,
