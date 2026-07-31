@@ -64,8 +64,7 @@ pub fn login(email: &str, password: &str) -> Result<()> {
         anyhow::bail!("Invalid email or password.");
     } else {
         let status = resp.status();
-        let text = resp.text().unwrap_or_default();
-        anyhow::bail!("Login failed ({}): {}", status, text);
+        anyhow::bail!("Login failed (HTTP {}). Please try again later.", status);
     }
 }
 
@@ -101,8 +100,7 @@ pub fn signup(email: &str, password: &str, name: &str) -> Result<()> {
         anyhow::bail!("Registration failed: {}", text);
     } else {
         let status = resp.status();
-        let text = resp.text().unwrap_or_default();
-        anyhow::bail!("Registration failed ({}): {}", status, text);
+        anyhow::bail!("Registration failed (HTTP {}). Please try again later.", status);
     }
 }
 

@@ -40,9 +40,9 @@ pub fn load() -> Result<Config> {
         return Ok(config);
     }
     let content = std::fs::read_to_string(&path)
-        .with_context(|| format!("failed to read config: {}", path.display()))?;
+        .with_context(|| "failed to read config file")?;
     let config: Config = toml::from_str(&content)
-        .with_context(|| format!("failed to parse config: {}", path.display()))?;
+        .with_context(|| "failed to parse config file")?;
     Ok(config)
 }
 
@@ -53,5 +53,11 @@ pub fn save(config: &Config) -> Result<()> {
     }
     let content = toml::to_string_pretty(config)?;
     std::fs::write(&path, content)?;
+    // The config holds the API token and the GitHub token — restrict to owner.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+    }
     Ok(())
 }
