@@ -74,7 +74,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p nerdtime-api -- --nocascade
+      - run: cargo test -p nerdtime-api -- --nocapture
         env:
           DATABASE_URL: postgres://loco:loco@localhost:5432/nerdtime-api_test
           REDIS_URL: redis://localhost:6379
