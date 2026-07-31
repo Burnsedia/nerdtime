@@ -150,11 +150,13 @@ pub fn label_summary(
     let mut sql = String::from(
         "SELECT j.value as label, SUM(CAST((julianday(s.ended_at) - julianday(s.started_at)) * 86400 AS INTEGER)) as total_seconds, s.project_name FROM sessions s, json_each(COALESCE(s.labels, '[]')) AS j WHERE s.ended_at IS NOT NULL AND s.started_at >= ?1 AND s.started_at <= ?2",
     );
+    let mut params: Vec<Box<dyn rusqlite::ToSql>> = vec![
+        Box::new(start_date.to_string()),
+        Box::new(end_date.to_string()),
+    ];
     if let Some(p) = project {
-        sql.push_str(&format!(
-            " AND s.project_name = '{}'",
-            p.replace('\'', "''")
-        ));
+        sql.push_str(" AND s.project_name = ?3");
+        params.push(Box::new(p.to_string()));
     }
     sql.push_str(" GROUP BY j.value, s.project_name ORDER BY total_seconds DESC");
 
@@ -162,7 +164,7 @@ pub fn label_summary(
     let mut map: std::collections::HashMap<String, (i64, Vec<String>)> =
         std::collections::HashMap::new();
     for row in stmt
-        .query_map(params![start_date, end_date], |row| {
+        .query_map(rusqlite::params_from_iter(params), |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, i64>(1)?,

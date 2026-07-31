@@ -25,7 +25,7 @@ pub fn resolve_task_id(conn: &Connection, partial: &str) -> Result<String> {
         .collect();
     match matches.len() {
         0 => anyhow::bail!("no task matches prefix: {}", partial),
-        1 => Ok(matches.into_iter().next().unwrap()),
+        1 => Ok(matches[0].clone()),
         _ => anyhow::bail!(
             "multiple tasks match prefix '{}': {}",
             partial,
@@ -83,11 +83,17 @@ pub fn list_tasks(
         "SELECT t.id, t.project_name, t.title, t.description, t.estimated_seconds, t.urgency, t.importance, t.quadrant, t.status, t.labels, t.created_at, t.completed_at, COALESCE(SUM(CAST((julianday(s.ended_at) - julianday(s.started_at)) * 86400 AS INTEGER)), 0) as actual_seconds, t.github_repo, t.github_issue_number FROM tasks t LEFT JOIN sessions s ON s.task_id = t.id AND s.ended_at IS NOT NULL",
     );
     let mut conditions: Vec<String> = Vec::new();
+    let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+    let mut n = 1;
     if let Some(p) = project {
-        conditions.push(format!("t.project_name = '{}'", p.replace('\'', "''")));
+        conditions.push(format!("t.project_name = ?{n}"));
+        params.push(Box::new(p.to_string()));
+        n += 1;
     }
     if let Some(st) = status {
-        conditions.push(format!("t.status = '{}'", st.replace('\'', "''")));
+        conditions.push(format!("t.status = ?{n}"));
+        params.push(Box::new(st.to_string()));
+        n += 1;
     }
     if !conditions.is_empty() {
         sql.push_str(" WHERE ");
@@ -97,7 +103,7 @@ pub fn list_tasks(
 
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt
-        .query_map([], |row| {
+        .query_map(rusqlite::params_from_iter(params), |row| {
             Ok(TaskRow {
                 id: row.get(0)?,
                 project_name: row.get(1)?,
@@ -148,6 +154,15 @@ pub fn cancel_task(conn: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn delete_task(conn: &Connection, id: &str) -> Result<()> {
+    let tid = resolve_task_id(conn, id)?;
+    let deleted = conn.execute("DELETE FROM tasks WHERE id = ?1", params![tid])?;
+    if deleted == 0 {
+        anyhow::bail!("task not found: {}", tid);
+    }
+    Ok(())
+}
+
 pub fn edit_task(
     conn: &Connection,
     id: &str,
@@ -159,13 +174,21 @@ pub fn edit_task(
 ) -> Result<()> {
     let tid = resolve_task_id(conn, id)?;
     let mut sets: Vec<String> = Vec::new();
+    let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
+    let mut n = 1;
 
     if let Some(t) = title {
-        sets.push(format!("title = '{}'", t.replace('\'', "''")));
+        sets.push(format!("title = ?{n}"));
+        params.push(Box::new(t.to_string()));
+        n += 1;
     }
     if let Some(e) = est {
         match e {
-            Some(secs) => sets.push(format!("estimated_seconds = {}", secs)),
+            Some(secs) => {
+                sets.push(format!("estimated_seconds = ?{n}"));
+                params.push(Box::new(secs));
+                n += 1;
+            }
             None => sets.push("estimated_seconds = NULL".to_string()),
         }
     }
@@ -181,8 +204,12 @@ pub fn edit_task(
             cur
         });
         let q = compute_quadrant(u, i);
-        sets.push(format!("urgency = {}", u));
-        sets.push(format!("quadrant = {}", q));
+        sets.push(format!("urgency = ?{n}"));
+        params.push(Box::new(u));
+        n += 1;
+        sets.push(format!("quadrant = ?{n}"));
+        params.push(Box::new(q));
+        n += 1;
     }
     if let Some(i) = importance {
         let u = urgency.unwrap_or({
@@ -196,12 +223,20 @@ pub fn edit_task(
             cur
         });
         let q = compute_quadrant(u, i);
-        sets.push(format!("importance = {}", i));
-        sets.push(format!("quadrant = {}", q));
+        sets.push(format!("importance = ?{n}"));
+        params.push(Box::new(i));
+        n += 1;
+        sets.push(format!("quadrant = ?{n}"));
+        params.push(Box::new(q));
+        n += 1;
     }
     if let Some(l) = labels {
         match l {
-            Some(ls) => sets.push(format!("labels = '{}'", ls.replace('\'', "''"))),
+            Some(ls) => {
+                sets.push(format!("labels = ?{n}"));
+                params.push(Box::new(ls.to_string()));
+                n += 1;
+            }
             None => sets.push("labels = NULL".to_string()),
         }
     }
@@ -210,8 +245,10 @@ pub fn edit_task(
         anyhow::bail!("No changes specified.");
     }
 
-    let sql = format!("UPDATE tasks SET {} WHERE id = ?", sets.join(", "));
-    conn.execute(&sql, params![tid])?;
+    sets.push(format!("id = ?{n}"));
+    params.push(Box::new(tid));
+    let sql = format!("UPDATE tasks SET {} WHERE id = ?{n}", sets.join(", "));
+    conn.execute(&sql, rusqlite::params_from_iter(params))?;
     Ok(())
 }
 
