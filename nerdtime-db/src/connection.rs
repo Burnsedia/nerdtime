@@ -7,6 +7,15 @@ fn data_dir() -> Result<PathBuf> {
     let path = dirs::config_dir()
         .context("config directory not found")?
         .join("nerdtime");
+    // Refuse to follow a symlinked config dir: an attacker who can pre-create
+    // this path could redirect the database and the 0700 permission fix onto
+    // files they control.
+    if std::fs::symlink_metadata(&path)
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false)
+    {
+        anyhow::bail!("refusing to open the nerdtime config directory through a symlink");
+    }
     std::fs::create_dir_all(&path).context("failed to create nerdtime config directory")?;
     // Restrict the config directory to the current user (0700).
     #[cfg(unix)]

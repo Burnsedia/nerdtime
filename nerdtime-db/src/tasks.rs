@@ -93,7 +93,6 @@ pub fn list_tasks(
     if let Some(st) = status {
         conditions.push(format!("t.status = ?{n}"));
         params.push(Box::new(st.to_string()));
-        n += 1;
     }
     if !conditions.is_empty() {
         sql.push_str(" WHERE ");
@@ -323,7 +322,7 @@ pub fn unsynced_active_tasks(
         })
         .filter(|t| {
             if energy == "low" {
-                t.quadrant != 1 || t.estimated_seconds.map_or(true, |e| e <= 1800)
+                t.quadrant != 1 || t.estimated_seconds.is_none_or(|e| e <= 1800)
             } else {
                 true
             }

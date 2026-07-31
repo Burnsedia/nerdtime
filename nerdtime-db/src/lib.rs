@@ -28,8 +28,8 @@ pub use devlog::{
     render_devlog_md, search_devlog_entries, update_devlog_entry,
 };
 pub use sessions::{
-    delete_session, get_unsynced_sessions, list_sessions, mark_synced, show_status,
-    start_session, stats_by_project, stop_session,
+    delete_session, get_unsynced_sessions, list_sessions, mark_synced, show_status, start_session,
+    stats_by_project, stop_session,
 };
 pub use stats::{heatmap_data, insights_data, label_summary};
 pub use tasks::{
