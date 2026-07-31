@@ -92,7 +92,6 @@ pub struct App {
     pub advisor_result: Option<db::Advice>,
     pub active_modal: Option<Modal>,
     pub selected_index: usize,
-    pub scroll_offset: usize,
     pub filter_text: String,
     pub toast: Option<Toast>,
     pub terminal_size: (u16, u16),
@@ -115,7 +114,6 @@ pub struct App {
     pub advisor_energy: String,
     pub advisor_blocked: String,
     pub devlog_search_query: String,
-    pub filter_text_prev: String,
     pub new_devlog_title: String,
     pub new_devlog_role: String,
     pub new_devlog_tags: String,
@@ -166,7 +164,6 @@ impl App {
             advisor_result: None,
             active_modal: None,
             selected_index: 0,
-            scroll_offset: 0,
             filter_text: String::new(),
             toast: None,
             terminal_size: (0, 0),
@@ -189,7 +186,6 @@ impl App {
             advisor_energy: String::new(),
             advisor_blocked: String::new(),
             devlog_search_query: String::new(),
-            filter_text_prev: String::new(),
             new_devlog_title: String::new(),
             new_devlog_role: String::new(),
             new_devlog_tags: String::new(),
@@ -230,23 +226,64 @@ impl App {
                 self.active_modal = None;
             }
             KeyCode::Enter => {
-                let modal = self.active_modal.clone();
-                match modal {
-                    Some(Modal::Confirm { message: _, ref action }) => {
-                        match action {
-                            ConfirmAction::Quit => {
-                                return Ok(true);
+                // Clone only the small ConfirmAction instead of the whole Modal
+                // (Confirm carries a message String and is the common case).
+                let confirm_action = match &self.active_modal {
+                    Some(Modal::Confirm { action, .. }) => Some(action.clone()),
+                    _ => None,
+                };
+                if let Some(action) = confirm_action {
+                    match action {
+                        ConfirmAction::Quit => {
+                            return Ok(true);
+                        }
+                        ConfirmAction::DeleteSession(idx) => {
+                            self.active_modal = None;
+                            if idx < self.sessions.len() {
+                                let id = self.sessions[idx].id.to_string();
+                                match db::delete_session(conn, &id) {
+                                    Ok(_) => self.toast = Some(Toast {
+                                        message: "Session deleted.".to_string(),
+                                        style: ToastStyle::Success,
+                                        expires_at: std::time::Instant::now()
+                                            + std::time::Duration::from_secs(3),
+                                    }),
+                                    Err(e) => self.toast = Some(Toast {
+                                        message: format!("Failed to delete session: {e}"),
+                                        style: ToastStyle::Error,
+                                        expires_at: std::time::Instant::now()
+                                            + std::time::Duration::from_secs(4),
+                                    }),
+                                }
                             }
-                            ConfirmAction::DeleteSession(_idx) => {
-                                self.active_modal = None;
-                                self.refresh_all(conn);
+                            self.refresh_all(conn);
+                        }
+                        ConfirmAction::DeleteTask(idx) => {
+                            self.active_modal = None;
+                            if idx < self.tasks.len() {
+                                let id = self.tasks[idx].id.clone();
+                                match db::delete_task(conn, &id) {
+                                    Ok(_) => self.toast = Some(Toast {
+                                        message: "Task deleted.".to_string(),
+                                        style: ToastStyle::Success,
+                                        expires_at: std::time::Instant::now()
+                                            + std::time::Duration::from_secs(3),
+                                    }),
+                                    Err(e) => self.toast = Some(Toast {
+                                        message: format!("Failed to delete task: {e}"),
+                                        style: ToastStyle::Error,
+                                        expires_at: std::time::Instant::now()
+                                            + std::time::Duration::from_secs(4),
+                                    }),
+                                }
                             }
-                            ConfirmAction::DeleteTask(_idx) => {
-                                self.active_modal = None;
-                                self.refresh_all(conn);
-                            }
+                            self.refresh_all(conn);
                         }
                     }
+                    return Ok(false);
+                }
+                let modal = self.active_modal.clone();
+                match modal {
                     Some(Modal::NewSession) => {
                         let project = self.new_session_project.clone();
                         if !project.is_empty() {
@@ -518,10 +555,46 @@ impl App {
             KeyCode::Char('e') if self.active_panel == Panel::Devlog => {
                 if !self.devlog_entries.is_empty() && self.selected_index < self.devlog_entries.len() {
                     let entry = &self.devlog_entries[self.selected_index];
-                    let _ = std::process::Command::new("sh")
-                        .arg("-c")
-                        .arg(format!("$EDITOR {}", entry.id))
-                        .spawn();
+                    let editor = std::env::var("EDITOR").unwrap_or_else(|_| "vi".to_string());
+                    // Split on whitespace so `EDITOR="code --wait"` works — no shell involved.
+                    let mut parts = editor.split_whitespace();
+                    let mut cmd = std::process::Command::new(parts.next().unwrap_or("vi"));
+                    cmd.args(parts).arg(entry.id.to_string());
+                    if let Err(e) = cmd.spawn() {
+                        self.toast = Some(Toast {
+                            message: format!("Failed to launch editor '{editor}': {e}"),
+                            style: ToastStyle::Error,
+                            expires_at: std::time::Instant::now()
+                                + std::time::Duration::from_secs(4),
+                        });
+                    }
+                }
+            }
+            KeyCode::Char('d') => {
+                match self.active_panel {
+                    Panel::Dashboard => {
+                        if self.selected_index < self.sessions.len() {
+                            let idx = self.selected_index;
+                            let project = self.sessions[idx].project_name.clone();
+                            self.active_modal = Some(Modal::Confirm {
+                                message: format!(
+                                    "Delete session for '{project}'? This cannot be undone."
+                                ),
+                                action: ConfirmAction::DeleteSession(idx),
+                            });
+                        }
+                    }
+                    Panel::Tasks => {
+                        if !self.tasks.is_empty() && self.selected_index < self.tasks.len() {
+                            let idx = self.selected_index;
+                            let title = self.tasks[idx].title.clone();
+                            self.active_modal = Some(Modal::Confirm {
+                                message: format!("Delete task '{title}'? This cannot be undone."),
+                                action: ConfirmAction::DeleteTask(idx),
+                            });
+                        }
+                    }
+                    _ => {}
                 }
             }
             _ => {}
@@ -543,7 +616,7 @@ impl App {
                 self.active_modal = None;
             }
             KeyCode::Enter => {
-                let text = self.insert_buffer.clone();
+                let text = std::mem::take(&mut self.insert_buffer);
                 match target {
                     InsertTarget::Filter => {
                         self.filter_text = text;
