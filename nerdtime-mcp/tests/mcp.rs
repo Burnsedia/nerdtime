@@ -154,30 +154,64 @@ fn test_mcp_tool_list() {
             if v.get("id") != Some(&serde_json::json!(2)) {
                 return None;
             }
-            v["result"]["tools"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|t| t["name"].as_str().map(|s| s.to_string()))
-                        .collect::<Vec<_>>()
-                })
+            v["result"]["tools"].as_array().map(|a| {
+                a.iter()
+                    .filter_map(|t| t["name"].as_str().map(|s| s.to_string()))
+                    .collect::<Vec<_>>()
+            })
         })
         .flatten()
         .collect::<Vec<_>>();
 
-    assert!(names.contains(&"get_status".to_string()), "missing get_status");
-    assert!(names.contains(&"start_tracking".to_string()), "missing start_tracking");
-    assert!(names.contains(&"stop_tracking".to_string()), "missing stop_tracking");
-    assert!(names.contains(&"list_sessions".to_string()), "missing list_sessions");
-    assert!(names.contains(&"task_create".to_string()), "missing task_create");
-    assert!(names.contains(&"task_list".to_string()), "missing task_list");
-    assert!(names.contains(&"devlog_log".to_string()), "missing devlog_log");
-    assert!(names.contains(&"devlog_query".to_string()), "missing devlog_query");
-    assert!(names.contains(&"devlog_generate".to_string()), "missing devlog_generate");
-    assert!(names.contains(&"what_should_i_work_on".to_string()), "missing what_should_i_work_on");
+    assert!(
+        names.contains(&"get_status".to_string()),
+        "missing get_status"
+    );
+    assert!(
+        names.contains(&"start_tracking".to_string()),
+        "missing start_tracking"
+    );
+    assert!(
+        names.contains(&"stop_tracking".to_string()),
+        "missing stop_tracking"
+    );
+    assert!(
+        names.contains(&"list_sessions".to_string()),
+        "missing list_sessions"
+    );
+    assert!(
+        names.contains(&"task_create".to_string()),
+        "missing task_create"
+    );
+    assert!(
+        names.contains(&"task_list".to_string()),
+        "missing task_list"
+    );
+    assert!(
+        names.contains(&"devlog_log".to_string()),
+        "missing devlog_log"
+    );
+    assert!(
+        names.contains(&"devlog_query".to_string()),
+        "missing devlog_query"
+    );
+    assert!(
+        names.contains(&"devlog_generate".to_string()),
+        "missing devlog_generate"
+    );
+    assert!(
+        names.contains(&"what_should_i_work_on".to_string()),
+        "missing what_should_i_work_on"
+    );
     assert!(names.contains(&"sync".to_string()), "missing sync");
-    assert!(names.contains(&"get_stats".to_string()), "missing get_stats");
-    assert!(names.contains(&"task_matrix".to_string()), "missing task_matrix");
+    assert!(
+        names.contains(&"get_stats".to_string()),
+        "missing get_stats"
+    );
+    assert!(
+        names.contains(&"task_matrix".to_string()),
+        "missing task_matrix"
+    );
 }
 
 #[test]
@@ -196,7 +230,11 @@ fn test_mcp_session_start_stop() {
     let text = status["result"]["content"][0]["text"]
         .as_str()
         .unwrap_or("");
-    assert!(text.contains("test-proj"), "should show test-proj: {}", text);
+    assert!(
+        text.contains("test-proj"),
+        "should show test-proj: {}",
+        text
+    );
 
     let stop = call_tool("stop_tracking", r#"{}"#);
     assert!(!stop.get("error").is_some(), "stop failed: {:?}", stop);
@@ -209,10 +247,12 @@ fn test_mcp_session_list() {
     call_tool("stop_tracking", r#"{}"#);
 
     let list = call_tool("list_sessions", r#"{"limit":10}"#);
-    let text = list["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap_or("");
-    assert!(text.contains("list-test"), "should find list-test: {}", text);
+    let text = list["result"]["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        text.contains("list-test"),
+        "should find list-test: {}",
+        text
+    );
 }
 
 #[test]
@@ -225,9 +265,7 @@ fn test_mcp_task_add_list() {
     assert!(!add.get("error").is_some(), "add failed: {:?}", add);
 
     let list = call_tool("task_list", r#"{"project":"test"}"#);
-    let text = list["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap_or("");
+    let text = list["result"]["content"][0]["text"].as_str().unwrap_or("");
     assert!(
         text.contains("MCP task"),
         "list should contain MCP task: {}",
@@ -238,10 +276,11 @@ fn test_mcp_task_add_list() {
 #[test]
 #[serial]
 fn test_mcp_devlog_log() {
-    let log = call_tool("devlog_log", r#"{"text":"MCP devlog test","tags":"mcp,test"}"#);
-    let text = log["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap_or("");
+    let log = call_tool(
+        "devlog_log",
+        r#"{"text":"MCP devlog test","tags":"mcp,test"}"#,
+    );
+    let text = log["result"]["content"][0]["text"].as_str().unwrap_or("");
     assert!(text.contains("Logged"), "should confirm log: {}", text);
 }
 
@@ -251,9 +290,7 @@ fn test_mcp_devlog_query() {
     call_tool("devlog_log", r#"{"text":"Queryable entry","tags":"test"}"#);
 
     let query = call_tool("devlog_query", r#"{"text":"Queryable"}"#);
-    let text = query["result"]["content"][0]["text"]
-        .as_str()
-        .unwrap_or("");
+    let text = query["result"]["content"][0]["text"].as_str().unwrap_or("");
     assert!(
         text.contains("Queryable"),
         "query should find entry: {}",
@@ -288,7 +325,11 @@ fn test_mcp_advisor_decide() {
         "what_should_i_work_on",
         r#"{"available_seconds":7200,"energy":"high"}"#,
     );
-    assert!(!decide.get("error").is_some(), "decide failed: {:?}", decide);
+    assert!(
+        !decide.get("error").is_some(),
+        "decide failed: {:?}",
+        decide
+    );
 }
 
 #[test]

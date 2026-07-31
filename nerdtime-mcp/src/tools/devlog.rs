@@ -100,9 +100,8 @@ pub fn handle_devlog_generate(
     let path = output_path.unwrap_or_else(|| "./DEVLOG.md".to_string());
 
     let line_count = markdown.lines().count();
-    std::fs::write(&path, &markdown).map_err(|e| {
-        ErrorData::internal_error(format!("failed to write {path}: {e}"), None)
-    })?;
+    std::fs::write(&path, &markdown)
+        .map_err(|e| ErrorData::internal_error(format!("failed to write {path}: {e}"), None))?;
 
     ok(format!("DEVLOG.md written to {path} ({line_count} lines)"))
 }
