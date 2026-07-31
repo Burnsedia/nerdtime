@@ -8,6 +8,12 @@ fn data_dir() -> Result<PathBuf> {
         .context("config directory not found")?
         .join("nerdtime");
     std::fs::create_dir_all(&path).context("failed to create nerdtime config directory")?;
+    // Restrict the config directory to the current user (0700).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700));
+    }
     Ok(path)
 }
 
@@ -69,17 +75,28 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
         );",
     )?;
 
-    let _ = conn.execute("ALTER TABLE sessions ADD COLUMN task_id TEXT", []);
-    let _ = conn.execute(
+    // Idempotent schema upgrades for older databases. `ALTER TABLE ... ADD COLUMN`
+    // fails with "duplicate column name" when the column already exists, which is
+    // expected on every run after the first migration — ignore only that error.
+    fn add_column_if_missing(conn: &Connection, sql: &str) -> Result<()> {
+        match conn.execute(sql, []) {
+            Ok(_) => Ok(()),
+            Err(e) if e.to_string().contains("duplicate column") => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    add_column_if_missing(conn, "ALTER TABLE sessions ADD COLUMN task_id TEXT")?;
+    add_column_if_missing(
+        conn,
         "ALTER TABLE sessions ADD COLUMN estimated_seconds INTEGER",
-        [],
-    );
-    let _ = conn.execute("ALTER TABLE sessions ADD COLUMN labels TEXT", []);
-    let _ = conn.execute("ALTER TABLE tasks ADD COLUMN github_repo TEXT", []);
-    let _ = conn.execute(
+    )?;
+    add_column_if_missing(conn, "ALTER TABLE sessions ADD COLUMN labels TEXT")?;
+    add_column_if_missing(conn, "ALTER TABLE tasks ADD COLUMN github_repo TEXT")?;
+    add_column_if_missing(
+        conn,
         "ALTER TABLE tasks ADD COLUMN github_issue_number INTEGER",
-        [],
-    );
+    )?;
 
     Ok(())
 }
@@ -87,6 +104,12 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
 pub fn get_connection() -> Result<Connection> {
     let db_path = db_path()?;
     let conn = Connection::open(&db_path)?;
+    // Session data is private — keep the database file user-readable only (0600).
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&db_path, std::fs::Permissions::from_mode(0o600));
+    }
     init_schema(&conn)?;
     Ok(conn)
 }
