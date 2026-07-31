@@ -579,7 +579,7 @@ fn handle_task(conn: &rusqlite::Connection, cmd: &TaskCommands) -> Result<()> {
                 .map(db::parse_duration)
                 .transpose()?
                 .flatten();
-            let (u, i) = resolve_eisenhower(*urgency, *importance, *q1, *q2, *q3, *q4, conn)?;
+            let (u, i) = resolve_eisenhower(*urgency, *importance, *q1, *q2, *q3, *q4)?;
             let parsed_labels: Vec<String> = label
                 .iter()
                 .flat_map(|l| {
@@ -663,7 +663,7 @@ fn handle_task(conn: &rusqlite::Connection, cmd: &TaskCommands) -> Result<()> {
             label,
         } => {
             let est = estimate.as_deref().map(db::parse_duration).transpose()?;
-            let (u, i) = resolve_eisenhower(*urgency, *importance, *q1, *q2, *q3, *q4, conn)?;
+            let (u, i) = resolve_eisenhower(*urgency, *importance, *q1, *q2, *q3, *q4)?;
             let labels: Option<Option<&str>> =
                 label
                     .as_deref()
@@ -742,7 +742,6 @@ fn resolve_eisenhower(
     q2: bool,
     q3: bool,
     q4: bool,
-    _conn: &rusqlite::Connection,
 ) -> Result<(u8, u8)> {
     if q1 {
         return Ok((5, 5));

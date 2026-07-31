@@ -39,10 +39,8 @@ pub fn load() -> Result<Config> {
         save(&config)?;
         return Ok(config);
     }
-    let content = std::fs::read_to_string(&path)
-        .with_context(|| "failed to read config file")?;
-    let config: Config = toml::from_str(&content)
-        .with_context(|| "failed to parse config file")?;
+    let content = std::fs::read_to_string(&path).with_context(|| "failed to read config file")?;
+    let config: Config = toml::from_str(&content).with_context(|| "failed to parse config file")?;
     Ok(config)
 }
 

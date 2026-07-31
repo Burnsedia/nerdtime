@@ -1,33 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+use nerdtime_db as db;
 use ratatui::{
     layout::Rect,
-    style::{Color, Modifier, Style, Stylize},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders},
     Frame,
 };
-use nerdtime_db as db;
 
 use crate::tui::app::App;
 use crate::tui::widgets::truncate;
-
-fn quadrant_color(q: u8) -> Color {
-    match q {
-        1 => Color::Red,
-        2 => Color::Yellow,
-        3 => Color::Blue,
-        _ => Color::DarkGray,
-    }
-}
-
-fn quadrant_label(q: u8) -> &'static str {
-    match q {
-        1 => "Q1",
-        2 => "Q2",
-        3 => "Q3",
-        _ => "Q4",
-    }
-}
 
 pub fn render(f: &mut Frame, area: Rect, app: &App) {
     let block = Block::default()
@@ -40,12 +22,10 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
     if app.tasks.is_empty() {
         let text = ratatui::text::Text::from(vec![
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    " No tasks — add one with [a]",
-                    Style::new().fg(Color::DarkGray),
-                ),
-            ),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                " No tasks — add one with [a]",
+                Style::new().fg(Color::DarkGray),
+            )),
         ]);
         let paragraph = ratatui::widgets::Paragraph::new(text);
         f.render_widget(paragraph, inner);
@@ -54,7 +34,10 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
 
     let header = Line::from(vec![
         Span::styled(" Status ", Style::new().add_modifier(Modifier::BOLD)),
-        Span::styled("Title                 ", Style::new().add_modifier(Modifier::BOLD)),
+        Span::styled(
+            "Title                 ",
+            Style::new().add_modifier(Modifier::BOLD),
+        ),
         Span::styled("Est      ", Style::new().add_modifier(Modifier::BOLD)),
         Span::styled("Actual   ", Style::new().add_modifier(Modifier::BOLD)),
         Span::styled("Remaining", Style::new().add_modifier(Modifier::BOLD)),
@@ -103,14 +86,14 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
 
         let row = Line::from(vec![
             Span::styled(format!(" {}  ", status_icon), q_color),
-            Span::styled(
-                truncate(&task.title, 22),
-                row_style.fg(q_color),
-            ),
+            Span::styled(truncate(&task.title, 22), row_style.fg(q_color)),
             Span::styled(format!(" {:<8} ", est_str), row_style),
             Span::styled(format!(" {:<8} ", act_str), row_style),
             Span::styled(format!(" {:<9}", remaining), row_style),
-            Span::styled(q_label, Style::new().fg(q_color).add_modifier(Modifier::BOLD)),
+            Span::styled(
+                q_label,
+                Style::new().fg(q_color).add_modifier(Modifier::BOLD),
+            ),
         ]);
         items.push(row);
     }

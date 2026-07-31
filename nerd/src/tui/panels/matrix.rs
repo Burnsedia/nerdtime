@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+use nerdtime_db as db;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Style, Stylize},
+    style::{Color, Style},
     text::{Line, Span},
     widgets::{Block, Borders},
     Frame,
 };
-use nerdtime_db as db;
 
 use crate::tui::app::App;
 use crate::tui::widgets::truncate;
@@ -19,17 +19,60 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
     let inner = block.inner(area);
     f.render_widget(block, area);
 
-    let chunks = Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).split(inner);
-    let top = Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)]).split(chunks[0]);
-    let bottom = Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)]).split(chunks[1]);
+    let chunks =
+        Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).split(inner);
+    let top = Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(chunks[0]);
+    let bottom = Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(chunks[1]);
 
-    render_quadrant(f, top[0], app, 1, "Q1: Do First", "urgency >3, importance >3", Color::Red);
-    render_quadrant(f, top[1], app, 2, "Q2: Schedule", "urgency ≤3, importance >3", Color::Yellow);
-    render_quadrant(f, bottom[0], app, 3, "Q3: Delegate", "urgency >3, importance ≤3", Color::Blue);
-    render_quadrant(f, bottom[1], app, 4, "Q4: Eliminate", "urgency ≤3, importance ≤3", Color::DarkGray);
+    render_quadrant(
+        f,
+        top[0],
+        app,
+        1,
+        "Q1: Do First",
+        "urgency >3, importance >3",
+        Color::Red,
+    );
+    render_quadrant(
+        f,
+        top[1],
+        app,
+        2,
+        "Q2: Schedule",
+        "urgency ≤3, importance >3",
+        Color::Yellow,
+    );
+    render_quadrant(
+        f,
+        bottom[0],
+        app,
+        3,
+        "Q3: Delegate",
+        "urgency >3, importance ≤3",
+        Color::Blue,
+    );
+    render_quadrant(
+        f,
+        bottom[1],
+        app,
+        4,
+        "Q4: Eliminate",
+        "urgency ≤3, importance ≤3",
+        Color::DarkGray,
+    );
 }
 
-fn render_quadrant(f: &mut Frame, area: Rect, app: &App, q: u8, title: &str, subtitle: &str, color: Color) {
+fn render_quadrant(
+    f: &mut Frame,
+    area: Rect,
+    app: &App,
+    q: u8,
+    title: &str,
+    subtitle: &str,
+    color: Color,
+) {
     let block = Block::default()
         .title(format!(" {} ", title))
         .borders(Borders::ALL)

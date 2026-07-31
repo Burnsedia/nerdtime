@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 pub mod app;
 pub mod modals;
+pub mod panels;
 pub mod ui;
 pub mod widgets;
-pub mod panels;
 
 use anyhow::Result;
 use crossterm::{
@@ -13,7 +13,7 @@ use crossterm::{
 };
 use nerdtime_db as db;
 use ratatui::{backend::CrosstermBackend, Terminal};
-use std::io::{stdout, Write};
+use std::io::stdout;
 
 pub fn run(conn: &db::Connection) -> Result<()> {
     enable_raw_mode()?;

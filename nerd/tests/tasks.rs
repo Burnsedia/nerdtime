@@ -20,7 +20,13 @@ fn seed_session(conn: &Connection, project: &str, started: &str, ended: &str) ->
     id
 }
 
-fn seed_task(conn: &Connection, project: &str, title: &str, quadrant: u8, estimate: Option<i64>) -> String {
+fn seed_task(
+    conn: &Connection,
+    project: &str,
+    title: &str,
+    quadrant: u8,
+    estimate: Option<i64>,
+) -> String {
     let id = uuid::Uuid::new_v4().to_string();
     conn.execute(
         "INSERT INTO tasks (id, project_name, title, estimated_seconds, urgency, importance, quadrant, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'active', ?8)",
@@ -33,7 +39,19 @@ fn seed_task(conn: &Connection, project: &str, title: &str, quadrant: u8, estima
 #[test]
 fn test_task_add() {
     let (conn, _dir) = temp_db();
-    let id = db::add_task(&conn, "nerdtime", "Write tests", None, None, 4, 5, None, None, None).unwrap();
+    let id = db::add_task(
+        &conn,
+        "nerdtime",
+        "Write tests",
+        None,
+        None,
+        4,
+        5,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     let tasks = db::list_tasks(&conn, None, None).unwrap();
     assert_eq!(tasks.len(), 1);
     assert_eq!(tasks[0].id, id);
@@ -44,7 +62,19 @@ fn test_task_add() {
 #[test]
 fn test_task_add_with_estimate() {
     let (conn, _dir) = temp_db();
-    db::add_task(&conn, "nerdtime", "Est task", None, Some(7200), 2, 4, None, None, None).unwrap();
+    db::add_task(
+        &conn,
+        "nerdtime",
+        "Est task",
+        None,
+        Some(7200),
+        2,
+        4,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     let tasks = db::list_tasks(&conn, None, None).unwrap();
     assert_eq!(tasks[0].estimated_seconds, Some(7200));
     assert_eq!(tasks[0].quadrant, 2);
@@ -90,7 +120,16 @@ fn test_task_list_project_filter() {
 fn test_task_edit() {
     let (conn, _dir) = temp_db();
     let id = seed_task(&conn, "nerdtime", "Original", 2, None);
-    db::edit_task(&conn, &id, Some("Updated"), Some(Some(3600i64)), Some(5), Some(5), None).unwrap();
+    db::edit_task(
+        &conn,
+        &id,
+        Some("Updated"),
+        Some(Some(3600i64)),
+        Some(5),
+        Some(5),
+        None,
+    )
+    .unwrap();
     let tasks = db::list_tasks(&conn, None, None).unwrap();
     assert_eq!(tasks[0].title, "Updated");
     assert_eq!(tasks[0].estimated_seconds, Some(3600));

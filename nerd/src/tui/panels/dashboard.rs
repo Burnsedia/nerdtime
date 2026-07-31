@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+use nerdtime_db as db;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style, Stylize},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph},
     Frame,
 };
-use nerdtime_db as db;
 
 use crate::tui::app::App;
 use crate::tui::widgets::truncate;
@@ -62,10 +62,15 @@ fn render_active_session(f: &mut Frame, area: Rect, app: &App) {
 
         let lines = vec![
             ratatui::text::Line::from(vec![
-                ratatui::text::Span::styled(" ● ", ratatui::style::Style::new().fg(ratatui::style::Color::Green)),
+                ratatui::text::Span::styled(
+                    " ● ",
+                    ratatui::style::Style::new().fg(ratatui::style::Color::Green),
+                ),
                 ratatui::text::Span::styled(
                     &session.project_name,
-                    ratatui::style::Style::new().fg(ratatui::style::Color::White).add_modifier(ratatui::style::Modifier::BOLD),
+                    ratatui::style::Style::new()
+                        .fg(ratatui::style::Color::White)
+                        .add_modifier(ratatui::style::Modifier::BOLD),
                 ),
                 if let Some(ref branch) = session.branch_name {
                     ratatui::text::Span::styled(
@@ -77,45 +82,39 @@ fn render_active_session(f: &mut Frame, area: Rect, app: &App) {
                 },
             ]),
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    format!("   {}", timer_str),
-                    ratatui::style::Style::new()
-                        .fg(ratatui::style::Color::White)
-                        .add_modifier(ratatui::style::Modifier::BOLD),
-                ),
-            ),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                format!("   {}", timer_str),
+                ratatui::style::Style::new()
+                    .fg(ratatui::style::Color::White)
+                    .add_modifier(ratatui::style::Modifier::BOLD),
+            )),
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    format!(
-                        "   started {} ago",
-                        db::fmt_duration(
-                            (chrono::Utc::now() - session.started_at).num_seconds().max(0)
-                        )
-                    ),
-                    ratatui::style::Style::new().fg(ratatui::style::Color::Green),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                format!(
+                    "   started {} ago",
+                    db::fmt_duration(
+                        (chrono::Utc::now() - session.started_at)
+                            .num_seconds()
+                            .max(0)
+                    )
                 ),
-            ),
+                ratatui::style::Style::new().fg(ratatui::style::Color::Green),
+            )),
         ];
         let paragraph = ratatui::widgets::Paragraph::new(ratatui::text::Text::from(lines));
         f.render_widget(paragraph, inner);
     } else {
         let text = ratatui::text::Text::from(vec![
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    "   ● Not tracking",
-                    ratatui::style::Style::new().fg(ratatui::style::Color::Yellow),
-                ),
-            ),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                "   ● Not tracking",
+                ratatui::style::Style::new().fg(ratatui::style::Color::Yellow),
+            )),
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    "   [n] Start new session",
-                    ratatui::style::Style::new().fg(ratatui::style::Color::DarkGray),
-                ),
-            ),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                "   [n] Start new session",
+                ratatui::style::Style::new().fg(ratatui::style::Color::DarkGray),
+            )),
         ]);
         let paragraph = ratatui::widgets::Paragraph::new(text);
         f.render_widget(paragraph, inner);
@@ -251,12 +250,10 @@ fn render_recent_sessions(f: &mut Frame, area: Rect, app: &App) {
     if app.sessions.is_empty() {
         let text = ratatui::text::Text::from(vec![
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    " No sessions — start tracking with [n]",
-                    ratatui::style::Style::new().fg(ratatui::style::Color::DarkGray),
-                ),
-            ),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                " No sessions — start tracking with [n]",
+                ratatui::style::Style::new().fg(ratatui::style::Color::DarkGray),
+            )),
         ]);
         let paragraph = ratatui::widgets::Paragraph::new(text);
         f.render_widget(paragraph, inner);
@@ -291,13 +288,7 @@ fn render_recent_sessions(f: &mut Frame, area: Rect, app: &App) {
         let task_short = session
             .task_id
             .as_ref()
-            .map(|t| {
-                if t.len() > 7 {
-                    &t[..7]
-                } else {
-                    t.as_str()
-                }
-            })
+            .map(|t| if t.len() > 7 { &t[..7] } else { t.as_str() })
             .unwrap_or("—");
 
         let is_selected = i == app.selected_index;

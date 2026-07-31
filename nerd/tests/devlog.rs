@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+use nerdtime_core::DevlogEntry;
 use nerdtime_db as db;
 use nerdtime_db::Connection;
-use nerdtime_core::DevlogEntry;
 
 fn temp_db() -> (Connection, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 use ratatui::{
     layout::Rect,
-    style::{Color, Style, Stylize},
+    style::{Color, Style},
     text::{Line, Span},
     widgets::{Block, Borders},
     Frame,
@@ -29,12 +29,10 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
     if app.devlog_entries.is_empty() {
         let text = ratatui::text::Text::from(vec![
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    " No entries — log one with [n]",
-                    Style::new().fg(Color::DarkGray),
-                ),
-            ),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                " No entries — log one with [n]",
+                Style::new().fg(Color::DarkGray),
+            )),
         ]);
         let paragraph = ratatui::widgets::Paragraph::new(text);
         f.render_widget(paragraph, inner);
@@ -42,10 +40,22 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
     }
 
     let header = Line::from(vec![
-        Span::styled(" Date       ", ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD)),
-        Span::styled("Title                        ", ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD)),
-        Span::styled("Role    ", ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD)),
-        Span::styled("Tags", ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD)),
+        Span::styled(
+            " Date       ",
+            ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD),
+        ),
+        Span::styled(
+            "Title                        ",
+            ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD),
+        ),
+        Span::styled(
+            "Role    ",
+            ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD),
+        ),
+        Span::styled(
+            "Tags",
+            ratatui::style::Style::new().add_modifier(ratatui::style::Modifier::BOLD),
+        ),
     ]);
 
     let mut items = vec![Line::from("")];

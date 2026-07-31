@@ -29,7 +29,12 @@ fn test_heatmap_empty() {
 #[test]
 fn test_heatmap_with_data() {
     let (conn, _dir) = temp_db();
-    seed_session(&conn, "nerdtime", "2026-07-15T10:00:00Z", "2026-07-15T12:00:00Z");
+    seed_session(
+        &conn,
+        "nerdtime",
+        "2026-07-15T10:00:00Z",
+        "2026-07-15T12:00:00Z",
+    );
     let cells = db::heatmap_data(&conn, 30, None).unwrap();
     assert!(!cells.is_empty());
 }
@@ -45,8 +50,18 @@ fn test_insights_empty() {
 #[test]
 fn test_insights_with_data() {
     let (conn, _dir) = temp_db();
-    seed_session(&conn, "nerdtime", "2026-07-15T10:00:00Z", "2026-07-15T12:00:00Z");
-    seed_session(&conn, "website", "2026-07-14T14:00:00Z", "2026-07-14T16:00:00Z");
+    seed_session(
+        &conn,
+        "nerdtime",
+        "2026-07-15T10:00:00Z",
+        "2026-07-15T12:00:00Z",
+    );
+    seed_session(
+        &conn,
+        "website",
+        "2026-07-14T14:00:00Z",
+        "2026-07-14T16:00:00Z",
+    );
     let data = db::insights_data(&conn, 30, None).unwrap();
     assert_eq!(data.session_count, 2);
     assert!(data.total_seconds > 0);
@@ -55,8 +70,18 @@ fn test_insights_with_data() {
 #[test]
 fn test_insights_project_filter() {
     let (conn, _dir) = temp_db();
-    seed_session(&conn, "nerdtime", "2026-07-15T10:00:00Z", "2026-07-15T12:00:00Z");
-    seed_session(&conn, "website", "2026-07-14T14:00:00Z", "2026-07-14T16:00:00Z");
+    seed_session(
+        &conn,
+        "nerdtime",
+        "2026-07-15T10:00:00Z",
+        "2026-07-15T12:00:00Z",
+    );
+    seed_session(
+        &conn,
+        "website",
+        "2026-07-14T14:00:00Z",
+        "2026-07-14T16:00:00Z",
+    );
     let data = db::insights_data(&conn, 30, Some("nerdtime")).unwrap();
     assert_eq!(data.session_count, 1);
 }
@@ -64,8 +89,18 @@ fn test_insights_project_filter() {
 #[test]
 fn test_stats_by_project_aggregation() {
     let (conn, _dir) = temp_db();
-    seed_session(&conn, "nerdtime", "2026-07-15T10:00:00Z", "2026-07-15T12:00:00Z");
-    seed_session(&conn, "nerdtime", "2026-07-14T09:00:00Z", "2026-07-14T11:00:00Z");
+    seed_session(
+        &conn,
+        "nerdtime",
+        "2026-07-15T10:00:00Z",
+        "2026-07-15T12:00:00Z",
+    );
+    seed_session(
+        &conn,
+        "nerdtime",
+        "2026-07-14T09:00:00Z",
+        "2026-07-14T11:00:00Z",
+    );
     let stats = db::stats_by_project(&conn).unwrap();
     let nerdtime = stats.iter().find(|s| s.project == "nerdtime").unwrap();
     assert_eq!(nerdtime.session_count, 2);
@@ -76,7 +111,12 @@ fn test_stats_by_project_aggregation() {
 fn test_label_summary_with_labels() {
     let (conn, _dir) = temp_db();
     let labels = r#"["bug"]"#;
-    seed_session(&conn, "nerdtime", "2026-07-15T10:00:00Z", "2026-07-15T11:00:00Z");
+    seed_session(
+        &conn,
+        "nerdtime",
+        "2026-07-15T10:00:00Z",
+        "2026-07-15T11:00:00Z",
+    );
     conn.execute(
         "UPDATE sessions SET labels = ?1 WHERE project_name = 'nerdtime'",
         rusqlite::params![labels],

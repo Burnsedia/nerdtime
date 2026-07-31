@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+use nerdtime_db as db;
 use ratatui::{
     layout::Rect,
-    style::{Color, Modifier, Style, Stylize},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders},
     Frame,
 };
-use nerdtime_db as db;
 
 use crate::tui::app::App;
 use crate::tui::widgets::truncate;
@@ -22,12 +22,10 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
     if app.stats.is_empty() {
         let text = ratatui::text::Text::from(vec![
             ratatui::text::Line::from(""),
-            ratatui::text::Line::from(
-                ratatui::text::Span::styled(
-                    " No sessions yet — start tracking with [n]",
-                    Style::new().fg(Color::DarkGray),
-                ),
-            ),
+            ratatui::text::Line::from(ratatui::text::Span::styled(
+                " No sessions yet — start tracking with [n]",
+                Style::new().fg(Color::DarkGray),
+            )),
         ]);
         let paragraph = ratatui::widgets::Paragraph::new(text);
         f.render_widget(paragraph, inner);
@@ -46,7 +44,9 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
         let is_selected = i == app.selected_index;
         let prefix = if is_selected { "> " } else { "  " };
         let row_style = if is_selected {
-            Style::new().fg(Color::Cyan).add_modifier(Modifier::REVERSED)
+            Style::new()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::REVERSED)
         } else {
             Style::new().fg(Color::Cyan)
         };
@@ -67,12 +67,13 @@ pub fn render(f: &mut Frame, area: Rect, app: &App) {
 
     let total = db::fmt_duration(app.total_duration);
     lines.push(Line::from(""));
-    lines.push(Line::from(vec![
-        Span::styled(
-            format!(" Total: {} across {} projects  •  {} sessions", total, app.project_count, app.total_sessions_count),
-            Style::new().fg(Color::White).add_modifier(Modifier::BOLD),
+    lines.push(Line::from(vec![Span::styled(
+        format!(
+            " Total: {} across {} projects  •  {} sessions",
+            total, app.project_count, app.total_sessions_count
         ),
-    ]));
+        Style::new().fg(Color::White).add_modifier(Modifier::BOLD),
+    )]));
 
     let paragraph = ratatui::widgets::Paragraph::new(ratatui::text::Text::from(lines));
     f.render_widget(paragraph, inner);

@@ -303,7 +303,15 @@ pub fn handle_query(conn: &Connection, query: &str, tags: Option<&str>) -> Resul
         return Ok(());
     }
 
-    println!("Found {} entr(ies):\n", entries.len());
+    println!(
+        "Found {} {}:\n",
+        entries.len(),
+        if entries.len() == 1 {
+            "entry"
+        } else {
+            "entries"
+        }
+    );
     for e in &entries {
         println!(
             "  {} — {} ({})",

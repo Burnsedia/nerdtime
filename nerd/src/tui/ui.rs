@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style, Stylize},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::Paragraph,
     Frame,
@@ -10,10 +10,10 @@ use ratatui::{
 use crate::tui::app::{App, Mode, Panel, SyncStatus};
 use crate::tui::modals;
 use crate::tui::panels;
-use crate::tui::widgets::truncate;
+use crate::tui::widgets::{truncate, Toast};
 
 pub fn draw(f: &mut Frame, app: &App) {
-    let terminal_size = f.size();
+    let terminal_size = f.area();
     if terminal_size.width < 80 || terminal_size.height < 24 {
         render_size_warning(f, terminal_size);
         return;
@@ -33,6 +33,10 @@ pub fn draw(f: &mut Frame, app: &App) {
     if app.active_modal.is_some() {
         modals::render_modal(f, chunks[1], app);
     }
+
+    if let Some(ref toast) = app.toast {
+        Toast::render(f, chunks[1], toast);
+    }
 }
 
 fn render_size_warning(f: &mut Frame, area: Rect) {
@@ -44,22 +48,20 @@ fn render_size_warning(f: &mut Frame, area: Rect) {
 
 fn render_status_bar(f: &mut Frame, area: Rect, app: &App) {
     let mode_style = match app.mode {
-        Mode::Normal => Style::new()
-            .fg(Color::Green)
-            .add_modifier(Modifier::BOLD),
-        Mode::Insert(_) => Style::new()
-            .fg(Color::Yellow)
-            .add_modifier(Modifier::BOLD),
-        Mode::Command(_) => Style::new()
-            .fg(Color::Cyan)
-            .add_modifier(Modifier::BOLD),
+        Mode::Normal => Style::new().fg(Color::Green).add_modifier(Modifier::BOLD),
+        Mode::Insert(_) => Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD),
+        Mode::Command(_) => Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD),
     };
 
     let mode_text = match &app.mode {
         Mode::Normal => " NORMAL ".to_string(),
         Mode::Insert(_) => " INSERT ".to_string(),
         Mode::Command(cmd) => {
-            if cmd.is_empty() { " COMMAND ".to_string() } else { format!(" :{}", cmd) }
+            if cmd.is_empty() {
+                " COMMAND ".to_string()
+            } else {
+                format!(" :{}", cmd)
+            }
         }
     };
 
@@ -84,21 +86,23 @@ fn render_status_bar(f: &mut Frame, area: Rect, app: &App) {
             }
         }
         SyncStatus::Syncing => Span::styled(" ↻ syncing...", Style::new().fg(Color::Cyan)),
-        SyncStatus::Success(_) => Span::styled(" ✓ synced", Style::new().fg(Color::Green)),
-        SyncStatus::Failure(ref msg) => {
-            Span::styled(format!(" ✗ {}", truncate(msg, 20)), Style::new().fg(Color::Red))
+        SyncStatus::Success(n) => {
+            Span::styled(format!(" ✓ synced {n}"), Style::new().fg(Color::Green))
         }
+        SyncStatus::Failure(ref msg) => Span::styled(
+            format!(" ✗ {}", truncate(msg, 20)),
+            Style::new().fg(Color::Red),
+        ),
         SyncStatus::NoConfig => Span::styled(" ⚠ not configured", Style::new().fg(Color::Yellow)),
     };
 
-    let left = format!(" {}  │  nerdtime v0.1.0  │  Panel: {}  ", mode_text, panel_name);
-    let line = Line::from(vec![
-        Span::styled(left, mode_style),
-        sync_indicator,
-    ]);
+    let left = format!(
+        " {}  │  nerdtime v0.1.0  │  Panel: {}  ",
+        mode_text, panel_name
+    );
+    let line = Line::from(vec![Span::styled(left, mode_style), sync_indicator]);
 
-    let bar = Paragraph::new(line)
-        .style(Style::new().bg(Color::Rgb(30, 30, 30)));
+    let bar = Paragraph::new(line).style(Style::new().bg(Color::Rgb(30, 30, 30)));
     f.render_widget(bar, area);
 }
 
@@ -123,7 +127,6 @@ fn render_footer_help(f: &mut Frame, area: Rect, app: &App) {
         Panel::Advisor => "[Enter] Analyze  [s] Start suggested  [Tab] Cycle",
     };
 
-    let paragraph = Paragraph::new(help_text)
-        .style(Style::new().fg(Color::DarkGray));
+    let paragraph = Paragraph::new(help_text).style(Style::new().fg(Color::DarkGray));
     f.render_widget(paragraph, area);
 }

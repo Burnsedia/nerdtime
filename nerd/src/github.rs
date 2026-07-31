@@ -183,7 +183,7 @@ pub fn list_issues(
     }?;
     let issues: Vec<Value> =
         serde_json::from_slice(&response).context("Failed to parse GitHub issues list response")?;
-    // filer out PRs (GitHub returns PRs as issues in this endpoint)
+    // filter out PRs (GitHub returns PRs as issues in this endpoint)
     Ok(issues
         .into_iter()
         .filter(|i| i.get("pull_request").is_none())

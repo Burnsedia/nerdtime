@@ -27,10 +27,7 @@ fn test_cli_version() {
 
 #[test]
 fn test_cli_status() {
-    nerd_bin()
-        .arg("status")
-        .assert()
-        .success();
+    nerd_bin().arg("status").assert().success();
 }
 
 #[test]
@@ -60,16 +57,14 @@ fn test_cli_devlog_list_empty() {
 
 #[test]
 fn test_cli_task_list_empty() {
-    nerd_bin()
-        .args(["task", "list"])
-        .assert()
-        .success();
+    nerd_bin().args(["task", "list"]).assert().success();
 }
 
 #[test]
 fn test_cli_estimate_help() {
     nerd_bin()
-        .arg("estimate").arg("--help")
+        .arg("estimate")
+        .arg("--help")
         .assert()
         .success()
         .stdout(predicate::str::contains("project"));

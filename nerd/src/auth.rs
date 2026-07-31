@@ -100,7 +100,10 @@ pub fn signup(email: &str, password: &str, name: &str) -> Result<()> {
         anyhow::bail!("Registration failed: {}", text);
     } else {
         let status = resp.status();
-        anyhow::bail!("Registration failed (HTTP {}). Please try again later.", status);
+        anyhow::bail!(
+            "Registration failed (HTTP {}). Please try again later.",
+            status
+        );
     }
 }
 

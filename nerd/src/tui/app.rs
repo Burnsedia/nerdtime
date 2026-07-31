@@ -41,7 +41,10 @@ pub enum Modal {
     NewSession,
     NewTask,
     Help,
-    Confirm { message: String, action: ConfirmAction },
+    Confirm {
+        message: String,
+        action: ConfirmAction,
+    },
     FilterInput,
     AdvisorForm,
     TaskDetail(usize),
@@ -100,8 +103,6 @@ pub struct App {
     pub last_db_refresh: std::time::Instant,
     pub sync_status: SyncStatus,
     pub last_sync: Option<String>,
-    pub api_url: String,
-    pub has_token: bool,
     pub unsynced_count: usize,
     pub insert_buffer: String,
     pub command_buffer: String,
@@ -117,7 +118,6 @@ pub struct App {
     pub new_devlog_title: String,
     pub new_devlog_role: String,
     pub new_devlog_tags: String,
-    pub last_tick: std::time::Instant,
     pub heatmap_data: Vec<db::HeatmapCell>,
     pub insights_data: Option<db::Insights>,
     pub total_sessions_count: usize,
@@ -143,11 +143,6 @@ impl App {
             })
             .unwrap_or(0);
 
-        let (api_url, has_token) = match config {
-            Some(ref c) => (c.api_url.clone(), c.token.is_some()),
-            None => ("http://localhost:3000/api".to_string(), false),
-        };
-
         let unsynced = db::get_unsynced_sessions(conn).unwrap_or_default();
         let total_sessions_count = sessions.len();
         let project_count = stats.len();
@@ -170,10 +165,12 @@ impl App {
             session_start_instant,
             elapsed_seconds,
             last_db_refresh: std::time::Instant::now(),
-            sync_status: SyncStatus::Idle,
+            sync_status: if config.as_ref().is_none_or(|c| c.token.is_none()) {
+                SyncStatus::NoConfig
+            } else {
+                SyncStatus::Idle
+            },
             last_sync: None,
-            api_url,
-            has_token,
             unsynced_count: unsynced.len(),
             insert_buffer: String::new(),
             command_buffer: String::new(),
@@ -189,7 +186,6 @@ impl App {
             new_devlog_title: String::new(),
             new_devlog_role: String::new(),
             new_devlog_tags: String::new(),
-            last_tick: std::time::Instant::now(),
             heatmap_data: Vec::new(),
             insights_data: None,
             total_sessions_count,
@@ -199,12 +195,14 @@ impl App {
         }
     }
 
-    pub fn handle_key(&mut self, key: crossterm::event::KeyEvent, conn: &db::Connection) -> Result<bool> {
-        
-
+    pub fn handle_key(
+        &mut self,
+        key: crossterm::event::KeyEvent,
+        conn: &db::Connection,
+    ) -> Result<bool> {
         // Insert mode must be handled even when a modal is active (form fields)
         if let Mode::Insert(ref target) = self.mode {
-            return self.handle_insert_key(key, target.clone(), conn);
+            return self.handle_insert_key(key, *target, conn);
         }
 
         if self.active_modal.is_some() {
@@ -218,7 +216,11 @@ impl App {
         }
     }
 
-    fn handle_modal_key(&mut self, key: crossterm::event::KeyEvent, conn: &db::Connection) -> Result<bool> {
+    fn handle_modal_key(
+        &mut self,
+        key: crossterm::event::KeyEvent,
+        conn: &db::Connection,
+    ) -> Result<bool> {
         use crossterm::event::KeyCode;
 
         match key.code {
@@ -242,18 +244,22 @@ impl App {
                             if idx < self.sessions.len() {
                                 let id = self.sessions[idx].id.to_string();
                                 match db::delete_session(conn, &id) {
-                                    Ok(_) => self.toast = Some(Toast {
-                                        message: "Session deleted.".to_string(),
-                                        style: ToastStyle::Success,
-                                        expires_at: std::time::Instant::now()
-                                            + std::time::Duration::from_secs(3),
-                                    }),
-                                    Err(e) => self.toast = Some(Toast {
-                                        message: format!("Failed to delete session: {e}"),
-                                        style: ToastStyle::Error,
-                                        expires_at: std::time::Instant::now()
-                                            + std::time::Duration::from_secs(4),
-                                    }),
+                                    Ok(_) => {
+                                        self.toast = Some(Toast {
+                                            message: "Session deleted.".to_string(),
+                                            style: ToastStyle::Success,
+                                            expires_at: std::time::Instant::now()
+                                                + std::time::Duration::from_secs(3),
+                                        })
+                                    }
+                                    Err(e) => {
+                                        self.toast = Some(Toast {
+                                            message: format!("Failed to delete session: {e}"),
+                                            style: ToastStyle::Error,
+                                            expires_at: std::time::Instant::now()
+                                                + std::time::Duration::from_secs(4),
+                                        })
+                                    }
                                 }
                             }
                             self.refresh_all(conn);
@@ -263,18 +269,22 @@ impl App {
                             if idx < self.tasks.len() {
                                 let id = self.tasks[idx].id.clone();
                                 match db::delete_task(conn, &id) {
-                                    Ok(_) => self.toast = Some(Toast {
-                                        message: "Task deleted.".to_string(),
-                                        style: ToastStyle::Success,
-                                        expires_at: std::time::Instant::now()
-                                            + std::time::Duration::from_secs(3),
-                                    }),
-                                    Err(e) => self.toast = Some(Toast {
-                                        message: format!("Failed to delete task: {e}"),
-                                        style: ToastStyle::Error,
-                                        expires_at: std::time::Instant::now()
-                                            + std::time::Duration::from_secs(4),
-                                    }),
+                                    Ok(_) => {
+                                        self.toast = Some(Toast {
+                                            message: "Task deleted.".to_string(),
+                                            style: ToastStyle::Success,
+                                            expires_at: std::time::Instant::now()
+                                                + std::time::Duration::from_secs(3),
+                                        })
+                                    }
+                                    Err(e) => {
+                                        self.toast = Some(Toast {
+                                            message: format!("Failed to delete task: {e}"),
+                                            style: ToastStyle::Error,
+                                            expires_at: std::time::Instant::now()
+                                                + std::time::Duration::from_secs(4),
+                                        })
+                                    }
                                 }
                             }
                             self.refresh_all(conn);
@@ -363,7 +373,11 @@ impl App {
         Ok(false)
     }
 
-    fn handle_normal_key(&mut self, key: crossterm::event::KeyEvent, conn: &db::Connection) -> Result<bool> {
+    fn handle_normal_key(
+        &mut self,
+        key: crossterm::event::KeyEvent,
+        conn: &db::Connection,
+    ) -> Result<bool> {
         use crossterm::event::KeyCode;
 
         match key.code {
@@ -383,43 +397,41 @@ impl App {
             KeyCode::Char('k') | KeyCode::Up => {
                 self.selected_index = self.selected_index.saturating_sub(1);
             }
-            KeyCode::Char('h') => {
-                match self.active_panel {
-                    Panel::Matrix => {
-                        self.active_panel = Panel::Tasks;
-                        self.refresh_panel(conn);
-                    }
-                    Panel::Stats => {
-                        let data = db::heatmap_data(conn, self.days, None).ok().unwrap_or_default();
-                        self.heatmap_data = data;
-                        self.active_modal = Some(Modal::Heatmap);
-                    }
-                    _ => {}
+            KeyCode::Char('h') => match self.active_panel {
+                Panel::Matrix => {
+                    self.active_panel = Panel::Tasks;
+                    self.refresh_panel(conn);
                 }
-            }
+                Panel::Stats => {
+                    let data = db::heatmap_data(conn, self.days, None)
+                        .ok()
+                        .unwrap_or_default();
+                    self.heatmap_data = data;
+                    self.active_modal = Some(Modal::Heatmap);
+                }
+                _ => {}
+            },
             KeyCode::Char('l') => {
                 if self.active_panel == Panel::Tasks {
                     self.active_panel = Panel::Matrix;
                     self.refresh_panel(conn);
                 }
             }
-            KeyCode::Char('n') => {
-                match self.active_panel {
-                    Panel::Dashboard | Panel::Stats => {
-                        self.active_modal = Some(Modal::NewSession);
-                        self.mode = Mode::Insert(InsertTarget::NewSessionProject);
-                    }
-                    Panel::Tasks => {
-                        self.active_modal = Some(Modal::NewTask);
-                        self.mode = Mode::Insert(InsertTarget::NewTaskTitle);
-                    }
-                    Panel::Devlog => {
-                        self.active_modal = Some(Modal::NewDevlogEntry);
-                        self.mode = Mode::Insert(InsertTarget::NewDevlogTitle);
-                    }
-                    _ => {}
+            KeyCode::Char('n') => match self.active_panel {
+                Panel::Dashboard | Panel::Stats => {
+                    self.active_modal = Some(Modal::NewSession);
+                    self.mode = Mode::Insert(InsertTarget::NewSessionProject);
                 }
-            }
+                Panel::Tasks => {
+                    self.active_modal = Some(Modal::NewTask);
+                    self.mode = Mode::Insert(InsertTarget::NewTaskTitle);
+                }
+                Panel::Devlog => {
+                    self.active_modal = Some(Modal::NewDevlogEntry);
+                    self.mode = Mode::Insert(InsertTarget::NewDevlogTitle);
+                }
+                _ => {}
+            },
             KeyCode::Char('s') => {
                 if self.active_panel == Panel::Advisor {
                     if let Some(ref advice) = self.advisor_result {
@@ -452,73 +464,79 @@ impl App {
                 self.command_buffer.clear();
             }
             KeyCode::Char('/') => {
-                self.mode = Mode::Insert(InsertTarget::Filter);
+                self.active_modal = Some(Modal::FilterInput);
+                self.mode = Mode::Insert(if self.active_panel == Panel::Devlog {
+                    InsertTarget::DevlogSearch
+                } else {
+                    InsertTarget::Filter
+                });
                 self.insert_buffer.clear();
             }
-            KeyCode::Tab | KeyCode::Char('g') if key.modifiers == crossterm::event::KeyModifiers::NONE => {
+            KeyCode::Tab | KeyCode::Char('g')
+                if key.modifiers == crossterm::event::KeyModifiers::NONE =>
+            {
                 self.next_panel(conn);
             }
             KeyCode::BackTab => {
                 self.prev_panel(conn);
             }
-            KeyCode::Enter => {
-                match self.active_panel {
-                    Panel::Dashboard => {
+            KeyCode::Enter => match self.active_panel {
+                Panel::Dashboard => {
+                    if self.active_session.is_some() {
+                        let _ = db::stop_session(conn);
+                        self.refresh_all(conn);
+                    }
+                }
+                Panel::Tasks => {
+                    if !self.tasks.is_empty() && self.selected_index < self.tasks.len() {
                         if self.active_session.is_some() {
                             let _ = db::stop_session(conn);
-                            self.refresh_all(conn);
                         }
+                        let task = &self.tasks[self.selected_index];
+                        let _ = db::start_session(
+                            conn,
+                            &task.project_name,
+                            None,
+                            Some(&task.id),
+                            task.estimated_seconds,
+                            task.labels.as_deref(),
+                        );
+                        self.refresh_all(conn);
                     }
-                    Panel::Tasks => {
-                        if !self.tasks.is_empty() && self.selected_index < self.tasks.len() {
-                            if self.active_session.is_some() {
-                                let _ = db::stop_session(conn);
-                            }
-                            let task = &self.tasks[self.selected_index];
-                            let _ = db::start_session(
-                                conn,
-                                &task.project_name,
-                                None,
-                                Some(&task.id),
-                                task.estimated_seconds,
-                                task.labels.as_deref(),
-                            );
-                            self.refresh_all(conn);
-                        }
-                    }
-                    Panel::Matrix => {
-                        if !self.tasks.is_empty() && self.selected_index < self.tasks.len() {
-                            self.active_modal = Some(Modal::TaskDetail(self.selected_index));
-                        }
-                    }
-                    Panel::Devlog => {
-                        if !self.devlog_entries.is_empty() && self.selected_index < self.devlog_entries.len() {
-                            self.active_modal = Some(Modal::DevlogDetail(self.selected_index));
-                        }
-                    }
-                    Panel::Stats => {
-                        if !self.stats.is_empty() && self.selected_index < self.stats.len() {
-                            if self.active_session.is_some() {
-                                let _ = db::stop_session(conn);
-                            }
-                            let _ = db::start_session(
-                                conn,
-                                &self.stats[self.selected_index].project,
-                                None,
-                                None,
-                                None,
-                                None,
-                            );
-                            self.refresh_all(conn);
-                        }
-                    }
-                    Panel::Advisor => {
-                        self.active_modal = Some(Modal::AdvisorForm);
-                        self.mode = Mode::Insert(InsertTarget::AdvisorTime);
-                    }
-                    _ => {}
                 }
-            }
+                Panel::Matrix => {
+                    if !self.tasks.is_empty() && self.selected_index < self.tasks.len() {
+                        self.active_modal = Some(Modal::TaskDetail(self.selected_index));
+                    }
+                }
+                Panel::Devlog => {
+                    if !self.devlog_entries.is_empty()
+                        && self.selected_index < self.devlog_entries.len()
+                    {
+                        self.active_modal = Some(Modal::DevlogDetail(self.selected_index));
+                    }
+                }
+                Panel::Stats => {
+                    if !self.stats.is_empty() && self.selected_index < self.stats.len() {
+                        if self.active_session.is_some() {
+                            let _ = db::stop_session(conn);
+                        }
+                        let _ = db::start_session(
+                            conn,
+                            &self.stats[self.selected_index].project,
+                            None,
+                            None,
+                            None,
+                            None,
+                        );
+                        self.refresh_all(conn);
+                    }
+                }
+                Panel::Advisor => {
+                    self.active_modal = Some(Modal::AdvisorForm);
+                    self.mode = Mode::Insert(InsertTarget::AdvisorTime);
+                }
+            },
             KeyCode::Esc => {
                 if self.active_modal.is_some() {
                     self.active_modal = None;
@@ -553,13 +571,15 @@ impl App {
                 self.active_modal = Some(Modal::Insights);
             }
             KeyCode::Char('e') if self.active_panel == Panel::Devlog => {
-                if !self.devlog_entries.is_empty() && self.selected_index < self.devlog_entries.len() {
+                if !self.devlog_entries.is_empty()
+                    && self.selected_index < self.devlog_entries.len()
+                {
                     let entry = &self.devlog_entries[self.selected_index];
                     let editor = std::env::var("EDITOR").unwrap_or_else(|_| "vi".to_string());
                     // Split on whitespace so `EDITOR="code --wait"` works — no shell involved.
                     let mut parts = editor.split_whitespace();
                     let mut cmd = std::process::Command::new(parts.next().unwrap_or("vi"));
-                    cmd.args(parts).arg(entry.id.to_string());
+                    cmd.args(parts).arg(&entry.id);
                     if let Err(e) = cmd.spawn() {
                         self.toast = Some(Toast {
                             message: format!("Failed to launch editor '{editor}': {e}"),
@@ -570,33 +590,31 @@ impl App {
                     }
                 }
             }
-            KeyCode::Char('d') => {
-                match self.active_panel {
-                    Panel::Dashboard => {
-                        if self.selected_index < self.sessions.len() {
-                            let idx = self.selected_index;
-                            let project = self.sessions[idx].project_name.clone();
-                            self.active_modal = Some(Modal::Confirm {
-                                message: format!(
-                                    "Delete session for '{project}'? This cannot be undone."
-                                ),
-                                action: ConfirmAction::DeleteSession(idx),
-                            });
-                        }
+            KeyCode::Char('d') => match self.active_panel {
+                Panel::Dashboard => {
+                    if self.selected_index < self.sessions.len() {
+                        let idx = self.selected_index;
+                        let project = self.sessions[idx].project_name.clone();
+                        self.active_modal = Some(Modal::Confirm {
+                            message: format!(
+                                "Delete session for '{project}'? This cannot be undone."
+                            ),
+                            action: ConfirmAction::DeleteSession(idx),
+                        });
                     }
-                    Panel::Tasks => {
-                        if !self.tasks.is_empty() && self.selected_index < self.tasks.len() {
-                            let idx = self.selected_index;
-                            let title = self.tasks[idx].title.clone();
-                            self.active_modal = Some(Modal::Confirm {
-                                message: format!("Delete task '{title}'? This cannot be undone."),
-                                action: ConfirmAction::DeleteTask(idx),
-                            });
-                        }
-                    }
-                    _ => {}
                 }
-            }
+                Panel::Tasks
+                    if !self.tasks.is_empty() && self.selected_index < self.tasks.len() =>
+                {
+                    let idx = self.selected_index;
+                    let title = self.tasks[idx].title.clone();
+                    self.active_modal = Some(Modal::Confirm {
+                        message: format!("Delete task '{title}'? This cannot be undone."),
+                        action: ConfirmAction::DeleteTask(idx),
+                    });
+                }
+                _ => {}
+            },
             _ => {}
         }
         Ok(false)
@@ -621,6 +639,7 @@ impl App {
                     InsertTarget::Filter => {
                         self.filter_text = text;
                         self.insert_buffer.clear();
+                        self.active_modal = None;
                         self.mode = Mode::Normal;
                     }
                     InsertTarget::NewSessionProject => {
@@ -705,6 +724,7 @@ impl App {
                                 db::search_devlog_entries(conn, &text, None).unwrap_or_default();
                         }
                         self.selected_index = 0;
+                        self.active_modal = None;
                         self.mode = Mode::Normal;
                         self.insert_buffer.clear();
                     }
@@ -794,7 +814,11 @@ impl App {
         Ok(false)
     }
 
-    fn handle_command_key(&mut self, key: crossterm::event::KeyEvent, conn: &db::Connection) -> Result<bool> {
+    fn handle_command_key(
+        &mut self,
+        key: crossterm::event::KeyEvent,
+        conn: &db::Connection,
+    ) -> Result<bool> {
         use crossterm::event::KeyCode;
 
         match key.code {
@@ -879,7 +903,8 @@ impl App {
                         self.toast = Some(Toast {
                             message: format!("Unknown command: {}", cmd),
                             style: ToastStyle::Error,
-                            expires_at: std::time::Instant::now() + std::time::Duration::from_secs(3),
+                            expires_at: std::time::Instant::now()
+                                + std::time::Duration::from_secs(3),
                         });
                     }
                 }
@@ -928,7 +953,9 @@ impl App {
         self.total_sessions_count = self.sessions.len();
         self.total_duration = self.stats.iter().map(|s| s.total_seconds).sum();
         self.project_count = self.stats.len();
-        self.heatmap_data = db::heatmap_data(conn, self.days, None).ok().unwrap_or_default();
+        self.heatmap_data = db::heatmap_data(conn, self.days, None)
+            .ok()
+            .unwrap_or_default();
         self.insights_data = db::insights_data(conn, self.days, None).ok();
         self.last_db_refresh = std::time::Instant::now();
 
@@ -945,7 +972,9 @@ impl App {
             Panel::Dashboard => {
                 self.active_session = db::show_status(conn).ok().flatten();
                 self.sessions = db::list_sessions(conn, None, 50).unwrap_or_default();
-                self.heatmap_data = db::heatmap_data(conn, self.days, None).ok().unwrap_or_default();
+                self.heatmap_data = db::heatmap_data(conn, self.days, None)
+                    .ok()
+                    .unwrap_or_default();
                 self.insights_data = db::insights_data(conn, self.days, None).ok();
             }
             Panel::Stats => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style, Stylize},
+    style::{Color, Modifier, Style},
     text::{Line, Span, Text},
     widgets::{Block, Borders, Paragraph},
     Frame,
@@ -10,11 +10,7 @@ use ratatui::{
 use crate::tui::app::App;
 
 pub fn render(f: &mut Frame, area: Rect, app: &App) {
-    let chunks = Layout::vertical([
-        Constraint::Length(6),
-        Constraint::Min(3),
-    ])
-    .split(area);
+    let chunks = Layout::vertical([Constraint::Length(6), Constraint::Min(3)]).split(area);
 
     render_form(f, chunks[0], app);
     render_result(f, chunks[1], app);
@@ -31,15 +27,27 @@ fn render_form(f: &mut Frame, area: Rect, app: &App) {
     let lines = vec![
         Line::from(Span::raw(format!(
             "  Available time: [{}]",
-            if app.advisor_time.is_empty() { "2h" } else { &app.advisor_time }
+            if app.advisor_time.is_empty() {
+                "2h"
+            } else {
+                &app.advisor_time
+            }
         ))),
         Line::from(Span::raw(format!(
             "  Energy level:   [{}]  (low / medium / high)",
-            if app.advisor_energy.is_empty() { "medium" } else { &app.advisor_energy }
+            if app.advisor_energy.is_empty() {
+                "medium"
+            } else {
+                &app.advisor_energy
+            }
         ))),
         Line::from(Span::raw(format!(
             "  Blocked on:     [{}]",
-            if app.advisor_blocked.is_empty() { "optional" } else { &app.advisor_blocked }
+            if app.advisor_blocked.is_empty() {
+                "optional"
+            } else {
+                &app.advisor_blocked
+            }
         ))),
     ];
 
