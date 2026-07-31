@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 use loco_rs::prelude::*;
 use nerdtime_core::SyncPayload;
+use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue, QueryOrder, QuerySelect};
 use uuid::Uuid;
 
@@ -22,35 +23,40 @@ impl Model {
         user_id: Uuid,
         payload: &SyncPayload,
     ) -> ModelResult<Self> {
-        let existing = Entity::find()
+        // Insert-or-update in one statement: the unique index on id (added in
+        // m20260730_000001_unique_constraints) makes this race-free, unlike a
+        // find-then-insert which could duplicate rows under concurrent syncs.
+        let mut conflict = OnConflict::columns([sessions::Column::Id]);
+        conflict.update_columns([
+            sessions::Column::ProjectName,
+            sessions::Column::BranchName,
+            sessions::Column::CommitHash,
+            sessions::Column::Description,
+            sessions::Column::StartedAt,
+            sessions::Column::EndedAt,
+        ]);
+
+        Entity::insert(ActiveModel {
+            id: ActiveValue::Set(payload.id),
+            user_id: ActiveValue::Set(user_id),
+            project_name: ActiveValue::Set(payload.project_name.clone()),
+            branch_name: ActiveValue::Set(payload.branch_name.clone()),
+            commit_hash: ActiveValue::Set(payload.commit_hash.clone()),
+            description: ActiveValue::Set(payload.description.clone()),
+            started_at: ActiveValue::Set(payload.started_at.into()),
+            ended_at: ActiveValue::Set(payload.ended_at.map(Into::into)),
+        })
+        .on_conflict(conflict)
+        .exec(db)
+        .await?;
+
+        // The row is guaranteed to exist now — return it.
+        Entity::find()
             .filter(sessions::Column::Id.eq(payload.id))
             .filter(sessions::Column::UserId.eq(user_id))
             .one(db)
-            .await?;
-
-        if let Some(session) = existing {
-            let mut model: ActiveModel = session.into();
-            model.ended_at = ActiveValue::Set(payload.ended_at.map(Into::into));
-            model.project_name = ActiveValue::Set(payload.project_name.clone());
-            model.branch_name = ActiveValue::Set(payload.branch_name.clone());
-            model.commit_hash = ActiveValue::Set(payload.commit_hash.clone());
-            model.description = ActiveValue::Set(payload.description.clone());
-            model.update(db).await.map_err(ModelError::from)
-        } else {
-            ActiveModel {
-                id: ActiveValue::Set(payload.id),
-                user_id: ActiveValue::Set(user_id),
-                project_name: ActiveValue::Set(payload.project_name.clone()),
-                branch_name: ActiveValue::Set(payload.branch_name.clone()),
-                commit_hash: ActiveValue::Set(payload.commit_hash.clone()),
-                description: ActiveValue::Set(payload.description.clone()),
-                started_at: ActiveValue::Set(payload.started_at.into()),
-                ended_at: ActiveValue::Set(payload.ended_at.map(Into::into)),
-            }
-            .insert(db)
-            .await
-            .map_err(ModelError::from)
-        }
+            .await?
+            .ok_or(ModelError::EntityNotFound)
     }
 
     pub async fn find_by_user(

@@ -16,7 +16,7 @@ services:
       dockerfile: nerdtime-api/Dockerfile.dev
     environment:
       DATABASE_URL: postgres://loco:loco@postgres:5432/nerdtime-api_development
-      JWT_SECRET: WqOAD0KPFoE8YgKw7Ok1
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
       HOST: http://localhost:5150
       PORT: "5150"
     ports:

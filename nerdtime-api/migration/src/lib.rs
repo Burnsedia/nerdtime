@@ -6,6 +6,7 @@ mod m20220101_000001_users;
 mod m20260101_000001_sessions;
 mod m20260103_000001_subscriptions;
 mod m20260715_000001_session_extras;
+mod m20260730_000001_unique_constraints;
 
 pub struct Migrator;
 
@@ -17,6 +18,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260101_000001_sessions::Migration),
             Box::new(m20260103_000001_subscriptions::Migration),
             Box::new(m20260715_000001_session_extras::Migration),
+            Box::new(m20260730_000001_unique_constraints::Migration),
             // inject-above (do not remove this comment)
         ]
     }

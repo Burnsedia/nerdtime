@@ -166,7 +166,27 @@ impl Model {
             )
             .one(db)
             .await?;
-        user.ok_or_else(|| ModelError::EntityNotFound)
+
+        let user = user.ok_or_else(|| ModelError::EntityNotFound)?;
+
+        // L4: password reset tokens expire after one hour.
+        if let Some(sent_at) = user.reset_sent_at {
+            if sent_at + Duration::hours(1) >= Local::now() {
+                Ok(user)
+            } else {
+                tracing::debug!(
+                    user_pid = user.pid.to_string(),
+                    "password reset token expired"
+                );
+                Err(ModelError::EntityNotFound)
+            }
+        } else {
+            tracing::debug!(
+                user_pid = user.pid.to_string(),
+                "password reset token missing sent timestamp"
+            );
+            Err(ModelError::EntityNotFound)
+        }
     }
 
     /// finds a user by the provided pid
@@ -224,6 +244,12 @@ impl Model {
         db: &DatabaseConnection,
         params: &RegisterParams,
     ) -> ModelResult<Self> {
+        // M3: enforce a minimum password length before hashing.
+        if params.password.len() < 8 {
+            return Err(ModelError::msg(
+                "password must be at least 8 characters long",
+            ));
+        }
         let txn = db.begin().await?;
 
         if users::Entity::find()
@@ -332,6 +358,12 @@ impl ActiveModel {
         db: &DatabaseConnection,
         password: &str,
     ) -> ModelResult<Model> {
+        // M3: enforce the same minimum length on password resets.
+        if password.len() < 8 {
+            return Err(ModelError::msg(
+                "password must be at least 8 characters long",
+            ));
+        }
         self.password =
             ActiveValue::set(hash::hash_password(password).map_err(|e| ModelError::Any(e.into()))?);
         self.reset_token = ActiveValue::Set(None);

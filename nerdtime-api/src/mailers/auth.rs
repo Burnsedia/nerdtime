@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // auth mailer
-#![allow(non_upper_case_globals)]
 
 use loco_rs::prelude::*;
 use serde_json::json;
 
 use crate::models::users;
 
-static welcome: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/mailers/auth/welcome");
-static forgot: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/mailers/auth/forgot");
-static magic_link: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/mailers/auth/magic_link");
+static WELCOME: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/mailers/auth/welcome");
+static FORGOT: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/mailers/auth/forgot");
+static MAGIC_LINK: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/mailers/auth/magic_link");
 
 #[allow(clippy::module_name_repetitions)]
 pub struct AuthMailer {}
@@ -23,7 +22,7 @@ impl AuthMailer {
     pub async fn send_welcome(ctx: &AppContext, user: &users::Model) -> Result<()> {
         Self::mail_template(
             ctx,
-            &welcome,
+            &WELCOME,
             mailer::Args {
                 to: user.email.to_string(),
                 locals: json!({
@@ -47,7 +46,7 @@ impl AuthMailer {
     pub async fn forgot_password(ctx: &AppContext, user: &users::Model) -> Result<()> {
         Self::mail_template(
             ctx,
-            &forgot,
+            &FORGOT,
             mailer::Args {
                 to: user.email.to_string(),
                 locals: json!({
@@ -71,7 +70,7 @@ impl AuthMailer {
     pub async fn send_magic_link(ctx: &AppContext, user: &users::Model) -> Result<()> {
         Self::mail_template(
             ctx,
-            &magic_link,
+            &MAGIC_LINK,
             mailer::Args {
                 to: user.email.to_string(),
                 locals: json!({

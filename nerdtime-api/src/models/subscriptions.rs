@@ -111,15 +111,22 @@ impl Model {
     pub async fn find_or_create(db: &DatabaseConnection, user_id: Uuid) -> ModelResult<Self> {
         match Self::find_by_user(db, user_id).await {
             Ok(sub) => Ok(sub),
-            Err(_) => ActiveModel {
-                user_id: ActiveValue::Set(user_id),
-                status: ActiveValue::Set("active".to_string()),
-                tier: ActiveValue::Set("free".to_string()),
-                ..Default::default()
+            Err(_) => {
+                let insert = ActiveModel {
+                    user_id: ActiveValue::Set(user_id),
+                    status: ActiveValue::Set("active".to_string()),
+                    tier: ActiveValue::Set("free".to_string()),
+                    ..Default::default()
+                }
+                .insert(db)
+                .await;
+                match insert {
+                    Ok(sub) => Ok(sub),
+                    // Lost a concurrent create race — the unique index on
+                    // user_id guarantees a row exists now; return the winner.
+                    Err(_) => Self::find_by_user(db, user_id).await,
+                }
             }
-            .insert(db)
-            .await
-            .map_err(ModelError::from),
         }
     }
 

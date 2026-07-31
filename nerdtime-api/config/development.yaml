@@ -32,6 +32,17 @@ server:
         uri: "/static"
         path: "assets/static"
       fallback: "assets/static/404.html"
+    # CORS: the API is token-authenticated, so permissive origins are safe.
+    cors:
+      enable: true
+    # Security headers (github preset: nosniff, frame-ancestors, referrer-policy, etc.)
+    secure_headers:
+      enable: true
+      preset: github
+    # Reject oversized request bodies before parsing (defense in depth)
+    limit_payload:
+      enable: true
+      body_limit: 5mb
 
 # Worker Configuration
 workers:
@@ -103,7 +114,9 @@ settings:
 auth:
   # JWT authentication
   jwt:
-    # Secret key for token generation and verification
-    secret: WqOAD0KPFoE8YgKw7Ok1
+    # Secret key for token generation and verification.
+    # Override via the JWT_SECRET environment variable. The default here is a
+    # non-secret placeholder for local dev only — do not reuse it anywhere public.
+    secret: {{ get_env(name="JWT_SECRET", default="dev-only-change-me") }}
     # Token expiration time in seconds
     expiration: 604800 # 7 days

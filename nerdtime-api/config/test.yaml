@@ -90,7 +90,9 @@ database:
 auth:
   # JWT authentication
   jwt:
-    # Secret key for token generation and verification
-    secret: HY1Vth9aU9zQnSECJAAL
+    # Secret key for token generation and verification.
+    # Override via the JWT_SECRET environment variable. The default here is a
+    # non-secret placeholder for tests only — do not reuse it anywhere public.
+    secret: {{ get_env(name="JWT_SECRET", default="test-only-change-me") }}
     # Token expiration time in seconds
     expiration: 604800 # 7 days
