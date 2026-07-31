@@ -128,6 +128,14 @@ pub fn mark_synced(conn: &Connection) -> Result<usize> {
     Ok(count)
 }
 
+pub fn delete_session(conn: &Connection, id: &str) -> Result<()> {
+    let deleted = conn.execute("DELETE FROM sessions WHERE id = ?1", params![id])?;
+    if deleted == 0 {
+        anyhow::bail!("session not found: {}", id);
+    }
+    Ok(())
+}
+
 pub fn stats_by_project(conn: &Connection) -> Result<Vec<nerdtime_core::ProjectStat>> {
     let mut stmt = conn.prepare(
         "SELECT project_name, SUM(CAST((julianday(ended_at) - julianday(started_at)) * 86400 AS INTEGER)) as total_seconds, COUNT(*) as session_count FROM sessions WHERE ended_at IS NOT NULL GROUP BY project_name ORDER BY total_seconds DESC",
