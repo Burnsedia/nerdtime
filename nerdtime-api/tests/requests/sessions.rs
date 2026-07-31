@@ -48,7 +48,12 @@ async fn test_sync_creates_sessions() {
             .json(&payload)
             .await;
 
-        assert_eq!(response.status_code(), 200, "sync failed: {:?}", response.text());
+        assert_eq!(
+            response.status_code(),
+            200,
+            "sync failed: {:?}",
+            response.text()
+        );
     })
     .await;
 }

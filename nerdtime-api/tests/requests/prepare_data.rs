@@ -4,7 +4,7 @@ use loco_rs::{app::AppContext, TestServer};
 use nerdtime_api::{models::users, views::auth::LoginResponse};
 
 const USER_EMAIL: &str = "test@loco.com";
-const USER_PASSWORD: &str = "1234";
+const USER_PASSWORD: &str = "12341234";
 
 pub struct LoggedInUser {
     pub user: users::Model,
@@ -31,7 +31,10 @@ pub async fn init_user_login(request: &TestServer, ctx: &AppContext) -> LoggedIn
         "token": user.email_verification_token,
     });
 
-    request.post("/api/auth/verify").json(&verify_payload).await;
+    let verify_token = verify_payload["token"].as_str().unwrap();
+    request
+        .get(&format!("/api/auth/verify/{}", verify_token))
+        .await;
 
     let response = request
         .post("/api/auth/login")

@@ -145,7 +145,7 @@ async fn login_with_un_existing_email() {
 
 #[tokio::test]
 #[serial]
-async fn can_login_without_verify() {
+async fn can_login_blocked_without_verify() {
     configure_insta!();
 
     request::<App, _, _>(|request, _ctx| async move {
@@ -169,7 +169,28 @@ async fn can_login_without_verify() {
             "Register request should succeed"
         );
 
-        //verify user request
+        // An unverified user must not be able to log in (M7).
+        let login_response = request
+            .post("/api/auth/login")
+            .json(&serde_json::json!({
+                "email": email,
+                "password": password
+            }))
+            .await;
+
+        assert_eq!(
+            login_response.status_code(),
+            401,
+            "Login request should be rejected before email verification"
+        );
+
+        // After verification the same credentials succeed.
+        let user = users::Model::find_by_email(&ctx.db, email).await.unwrap();
+        let verify_token = user.email_verification_token.unwrap();
+        request
+            .get(&format!("/api/auth/verify/{}", verify_token))
+            .await;
+
         let login_response = request
             .post("/api/auth/login")
             .json(&serde_json::json!({
@@ -181,14 +202,8 @@ async fn can_login_without_verify() {
         assert_eq!(
             login_response.status_code(),
             200,
-            "Login request should succeed"
+            "Login request should succeed after verification"
         );
-
-        with_settings!({
-            filters => cleanup_user_model()
-        }, {
-            assert_debug_snapshot!(login_response.text());
-        });
     })
     .await;
 }

@@ -38,7 +38,10 @@ async fn test_billing_info() {
 #[serial]
 async fn test_billing_checkout_requires_auth() {
     request::<App, _, _>(|request, _ctx| async move {
-        let response = request.post("/api/billing/checkout").json(&serde_json::json!({})).await;
+        let response = request
+            .post("/api/billing/checkout")
+            .json(&serde_json::json!({}))
+            .await;
         assert_eq!(response.status_code(), 401);
     })
     .await;
@@ -62,8 +65,11 @@ async fn test_billing_checkout() {
 
         // May succeed or return error if billing is disabled
         let code = response.status_code();
-        assert!(code == 200 || code == 400 || code == 500,
-            "unexpected status: {}", code);
+        assert!(
+            code == 200 || code == 400 || code == 500,
+            "unexpected status: {}",
+            code
+        );
     })
     .await;
 }
@@ -97,10 +103,7 @@ async fn test_billing_webhook() {
             }
         });
 
-        let response = request
-            .post("/api/billing/webhook")
-            .json(&payload)
-            .await;
+        let response = request.post("/api/billing/webhook").json(&payload).await;
 
         // Without valid Stripe signature, should return 400
         assert_eq!(response.status_code(), 400);
